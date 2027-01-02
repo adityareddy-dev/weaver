@@ -227,24 +227,10 @@ pub fn acronym(acronyms: Vec<String>) -> impl Fn(&str) -> String {
 }
 
 // Helper filter to dump value (1st parameter) in yaml format.
-fn to_yaml(value: &Value) -> Result<Value, minijinja::Error> {
-    let yaml = serde_saphyr::to_string(&value)
+// The result is a plain string, so it is escaped only when the template sets `auto_escape`.
+fn to_yaml(value: &Value) -> Result<String, minijinja::Error> {
+    serde_saphyr::to_string(value)
         .map_err(|e| minijinja::Error::new(ErrorKind::BadSerialization, e.to_string()))
-        .map(|s| {
-            // When this filter is used the return value is safe for both HTML and JSON
-            let mut rv = String::with_capacity(s.len());
-            for c in s.chars() {
-                match c {
-                    '<' => rv.push_str("\\u003c"),
-                    '>' => rv.push_str("\\u003e"),
-                    '&' => rv.push_str("\\u0026"),
-                    '\'' => rv.push_str("\\u0027"),
-                    _ => rv.push(c),
-                }
-            }
-            Value::from_safe_string(rv)
-        })?;
-    Ok(yaml)
 }
 
 #[cfg(test)]
@@ -614,6 +600,44 @@ mod tests {
             .unwrap()
             .replace("\r\n", "\n");
         assert_eq!(normalized_actual, normalized_expected);
+    }
+
+    /// The rendered YAML must parse back to the input.
+    #[test]
+    fn test_to_yaml_round_trip() {
+        let mut env = Environment::new();
+        let config = crate::config::WeaverConfig::default();
+        add_filters(&mut env, &config);
+
+        let input = json!({
+            "examples": ["33", "Can't convert 'int' object", "a < b && c > d"],
+            "leading": ["'quoted'", "&anchor", "> folded", "<tag>"],
+            "note": "It's no longer recommended.",
+            // Long enough to be rendered as a folded block scalar (`>-`).
+            "long": "The unique identifier of the instrumentation scope that produced the telemetry, as reported by the application.",
+            "brief": "Deprecated: use `<new>` & 'other' instead.\nSecond line, it's <b>bold</b>.\n",
+        });
+        let yaml = env
+            .render_str("{{ value | toyaml }}", json!({ "value": input }))
+            .expect("toyaml should render");
+        let parsed: serde_json::Value =
+            serde_saphyr::from_str(&yaml).expect("toyaml should render valid YAML");
+        assert_eq!(parsed, input, "rendered YAML:\n{yaml}");
+    }
+
+    /// Like any other string, the output follows the template's `auto_escape` mode.
+    #[test]
+    fn test_to_yaml_auto_escape_html() {
+        let mut env = Environment::new();
+        let config = crate::config::WeaverConfig::default();
+        add_filters(&mut env, &config);
+        env.set_auto_escape_callback(|_| minijinja::AutoEscape::Html);
+
+        assert_eq!(
+            env.render_str("{{ value | toyaml }}", json!({ "value": { "a": "<b>" } }))
+                .expect("toyaml should render"),
+            "a: &lt;b&gt;\n"
+        );
     }
 
     #[test]

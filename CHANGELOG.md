@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - 💥 BREAKING CHANGE 💥 Live-check counts v2 metric, event and span refinements in `registry_coverage` by id, seen when a matcher names them, so coverage and `fail_below` for a registry with refinements are lower until matchers name them or `[live-check.coverage]` excludes them. ([#2025](https://github.com/open-telemetry/weaver/pull/2025) by @jerbly)
 - Report a missing local registry folder or archive as not found and, for a relative path, include the absolute path it was expanded to. - ([#1598](https://github.com/open-telemetry/weaver/pull/1598) by @ANcpLua)
 - 💥 BREAKING CHANGE 💥 v2: native resolution uses refinement ids and `ref`s as written; a leading `metric.`, `span.`, `event.`, or `entity.` is no longer stripped. The legacy path, including v1 output, is unchanged. Related to [#2008](https://github.com/open-telemetry/weaver/issues/2008) - ([#2011](https://github.com/open-telemetry/weaver/pull/2011) by @lmolkova)
+- Stop the `toyaml` filter from writing `<`, `>`, `&` and `'` as `\u003c`, `\u003e`, `\u0026` and `\u0027`. YAML reads these as literal text in plain and block scalars, so the values changed, and long strings started with `\u003e-`. The output now follows the template's `auto_escape` setting like any other string. Part of [#825](https://github.com/open-telemetry/weaver/issues/825) - ([#NNNN](https://github.com/open-telemetry/weaver/pull/NNNN) by @adityareddy-dev)
 
 # [0.30.0] - 2026-12-18
 
